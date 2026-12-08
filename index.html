@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#070510" />
+  <title>Liquid Arcade</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-deep: #070510;
+      --glass-border: rgba(255, 255, 255, 0.13);
+      --glass-highlight: rgba(255, 255, 255, 0.26);
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --smooth: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    input {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100dvh;
+      background-color: var(--bg-deep);
+      color: #f8fafc;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+
+    /* === Фоновые анимации (FIX: усилены) === */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 0%, #1a0d36 0%, #070510 76%);
+      animation: bgPulse 14s ease-in-out infinite alternate; /* FIX */
+    }
+
+    @keyframes bgPulse {
+      0%   { background: radial-gradient(circle at 50% 0%, #1a0d36 0%, #070510 76%); }
+      50%  { background: radial-gradient(circle at 50% 10%, #241249 0%, #070510 80%); }
+      100% { background: radial-gradient(circle at 50% 0%, #1a0d36 0%, #070510 76%); }
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(85px);
+      opacity: 0.45;
+      animation: floatOrb 18s ease-in-out infinite alternate;
+      will-change: transform;
+    }
+
+    .orb-1 { width: 340px; height: 340px; background: linear-gradient(135deg, #7e22ce, #c026d3); top: -90px; left: -70px; }
+    .orb-2 { width: 380px; height: 380px; background: linear-gradient(135deg, #4f46e5, #06b6d4); bottom: -110px; right: -90px; animation-delay: -6s; }
+    .orb-3 { width: 240px; height: 240px; background: linear-gradient(135deg, #9333ea, #ec4899); top: 44%; left: 52%; opacity: 0.22; animation-delay: -11s; }
+
+    @keyframes floatOrb {
+      0%   { transform: translate3d(0, 0, 0) scale(1); }
+      50%  { transform: translate3d(32px, -24px, 0) scale(1.07); }
+      100% { transform: translate3d(-24px, 32px, 0) scale(0.95); }
+    }
+
+    /* FIX: слой «пылинок» на фоне */
+    .dust-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .dust {
+      position: absolute;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.55);
+      box-shadow: 0 0 8px rgba(168,85,247,0.7);
+      animation: dustFloat linear infinite;
+      opacity: 0;
+    }
+    @keyframes dustFloat {
+      0%   { transform: translateY(0) translateX(0); opacity: 0; }
+      10%  { opacity: 0.8; }
+      90%  { opacity: 0.6; }
+      100% { transform: translateY(-120vh) translateX(20px); opacity: 0; }
+    }
+
+    /* iOS Liquid Glass поверхности */
+    .liquid-glass {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.025) 100%);
+      backdrop-filter: blur(26px) saturate(165%);
+      -webkit-backdrop-filter: blur(26px) saturate(165%);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 20px 45px -12px rgba(0, 0, 0, 0.72), inset 0 1px 1px 0 var(--glass-highlight);
+    }
+
+    .liquid-pill {
+      background: rgba(255, 255, 255, 0.065);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    .btn-spring {
+      transition: transform 0.35s var(--spring), background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    .btn-spring:hover { background: rgba(255, 255, 255, 0.11); border-color: rgba(255, 255, 255, 0.25); }
+    .btn-spring:active { transform: scale(0.93); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #9333ea 0%, #6366f1 50%, #06b6d4 100%);
+      background-size: 200% 200%;
+      animation: gradientShift 6s ease infinite;
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      box-shadow: 0 10px 28px -6px rgba(147, 51, 234, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.42);
+    }
+    @keyframes gradientShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .svg-glow-purple { filter: drop-shadow(0 0 10px rgba(168, 85, 247, 0.55)); }
+    .svg-glow-cyan { filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.55)); }
+    .svg-glow-amber { filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.55)); }
+
+    /* Экраны */
+    .screen {
+      display: none;
+      opacity: 0;
+      transform: translateY(14px) scale(0.98);
+      transition: opacity 0.36s var(--smooth), transform 0.4s var(--spring);
+    }
+    .screen.active {
+      display: flex;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Анимации рук Цу-е-фа */
+    .hand-stage { perspective: 900px; }
+    .hand-wrapper { transition: transform 0.35s var(--spring), filter 0.3s ease; will-change: transform; }
+
+    @keyframes pumpBottom {
+      0%   { transform: translateY(0) rotate(0deg) scale(1); }
+      40%  { transform: translateY(-34px) rotate(-14deg) scale(1.05); }
+      75%  { transform: translateY(10px) rotate(6deg) scale(0.97); }
+      100% { transform: translateY(0) rotate(0deg) scale(1); }
+    }
+    @keyframes pumpTop {
+      0%   { transform: translateY(0) rotate(0deg) scale(1); }
+      40%  { transform: translateY(34px) rotate(-14deg) scale(1.05); }
+      75%  { transform: translateY(-10px) rotate(6deg) scale(0.97); }
+      100% { transform: translateY(0) rotate(0deg) scale(1); }
+    }
+    .animate-pump-bottom { animation: pumpBottom 0.44s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+    .animate-pump-top    { animation: pumpTop 0.44s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+
+    @keyframes revealPop {
+      0%   { transform: scale(0.76) rotate(-8deg); }
+      55%  { transform: scale(1.13) rotate(4deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+    .animate-reveal { animation: revealPop 0.46s var(--spring) forwards; }
+
+    @keyframes screenShake {
+      0%, 100% { transform: translate3d(0, 0, 0); }
+      20% { transform: translate3d(-7px, 4px, 0); }
+      40% { transform: translate3d(7px, -4px, 0); }
+      60% { transform: translate3d(-5px, -2px, 0); }
+      80% { transform: translate3d(5px, 3px, 0); }
+    }
+    .shake-effect { animation: screenShake 0.4s ease-in-out; }
+
+    /* Анимация отрисовки Крестиков-Ноликов */
+    .ttt-stroke { stroke-dasharray: 220; stroke-dashoffset: 220; animation: drawStroke 0.4s var(--smooth) forwards; }
+    @keyframes drawStroke { to { stroke-dashoffset: 0; } }
+
+    .ttt-oldest { opacity: 0.4; animation: pulseOldest 1.2s ease-in-out infinite; }
+    @keyframes pulseOldest {
+      0%, 100% { opacity: 0.32; transform: scale(0.93); }
+      50% { opacity: 0.65; transform: scale(1); }
+    }
+
+    /* Вспышка Неоновой Дуэли */
+    .duel-flash {
+      background: radial-gradient(circle at center, rgba(34, 211, 238, 0.45) 0%, rgba(168, 85, 247, 0.25) 55%, transparent 100%);
+      box-shadow: 0 0 60px rgba(34, 211, 238, 0.52), inset 0 0 40px rgba(255, 255, 255, 0.4);
+      border-color: #22d3ee !important;
+    }
+
+    /* Выдвижная панель P2P чата */
+    .chat-drawer {
+      transform: translateY(105%);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.38s var(--spring), opacity 0.28s ease;
+    }
+    .chat-drawer.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 99px; }
+
+    /* === SURPRISE: золотая аура для Златы === */
+    .zlata-mode .ambient-bg {
+      background: radial-gradient(circle at 50% 0%, #3b2a05 0%, #070510 76%);
+      animation: goldPulse 8s ease-in-out infinite alternate;
+    }
+    @keyframes goldPulse {
+      0%   { filter: hue-rotate(0deg) brightness(1); }
+      100% { filter: hue-rotate(25deg) brightness(1.2); }
+    }
+    .zlata-mode .orb-1 { background: linear-gradient(135deg, #f59e0b, #fbbf24) !important; }
+    .zlata-mode .orb-2 { background: linear-gradient(135deg, #f97316, #facc15) !important; }
+    .zlata-mode .orb-3 { background: linear-gradient(135deg, #fbbf24, #fde68a) !important; opacity: 0.35 !important; }
+    .zlata-mode .liquid-glass { box-shadow: 0 20px 45px -12px rgba(251, 191, 36, 0.35), inset 0 1px 1px 0 rgba(253, 230, 138, 0.6); border-color: rgba(251, 191, 36, 0.4); }
+    .zlata-badge {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 60;
+      pointer-events: none;
+      animation: zlataPop 2.6s var(--spring) forwards;
+    }
+    .zlata-mode .zlata-badge { display: block; }
+    @keyframes zlataPop {
+      0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(-12deg); }
+      20%  { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(4deg); }
+      75%  { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+      100% { opacity: 0; transform: translate(-50%, -70%) scale(0.9); }
+    }
+    /* === /SURPRISE === */
+  </style>
+</head>
+<body class="flex flex-col items-center justify-between min-h-dvh relative">
+
+  <!-- Живой фон (FIX: добавлен слой пылинок) -->
+  <div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="dust-layer" id="dust-layer"></div>
+  </div>
+
+  <!-- Канвас салюта при победе -->
+  <canvas id="fx-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- Всплывающие уведомления -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-[92%] max-w-sm"></div>
+
+  <!-- SURPRISE: золотой бейдж для Златы -->
+  <div class="zlata-badge">
+    <div class="liquid-glass rounded-3xl px-6 py-4 text-center border-2 border-amber-300/60 shadow-[0_0_60px_rgba(251,191,36,0.6)]">
+      <div class="text-3xl mb-1">👑</div>
+      <div class="text-lg font-black bg-gradient-to-r from-amber-200 via-yellow-100 to-amber-300 bg-clip-text text-transparent">Злата, привет!</div>
+      <div class="text-xs text-amber-200/80 mt-1">Секретный режим активирован ✨</div>
+    </div>
+  </div>
+
+  <!-- ВЕРХНЯЯ ПАНЕЛЬ -->
+  <header id="app-header" class="relative z-30 w-full max-w-xl px-4 pt-3 pb-2 flex items-center justify-between hidden">
+    <button id="btn-back-lobby" onclick="App.goLobby()" class="liquid-pill btn-spring px-3.5 py-2 rounded-2xl flex items-center gap-2 text-sm font-bold text-white/90">
+      <svg class="w-4 h-4 text-purple-300" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+      <span>Лобби</span>
+    </button>
+
+    <div class="flex items-center gap-2">
+      <div id="room-badge" onclick="App.copyInviteLink()" class="hidden cursor-pointer liquid-pill btn-spring px-3 py-2 rounded-2xl flex items-center gap-1.5 text-xs font-extrabold tracking-widest text-cyan-300">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="room-code-text">----</span>
+        <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+      </div>
+
+      <button id="btn-chat-toggle" onclick="Chat.toggle()" class="liquid-pill btn-spring w-10 h-10 rounded-2xl flex items-center justify-center text-white/90 relative" aria-label="Чат">
+        <svg class="w-5 h-5 text-cyan-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+        </svg>
+        <span id="chat-unread-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-fuchsia-500 text-[10px] font-black text-white flex items-center justify-center shadow">0</span>
+      </button>
+
+      <button id="btn-audio-toggle" onclick="SoundEngine.toggleMute()" class="liquid-pill btn-spring w-10 h-10 rounded-2xl flex items-center justify-center text-white/90" aria-label="Звук">
+        <svg id="icon-sound-on" class="w-5 h-5 text-purple-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/></svg>
+        <svg id="icon-sound-off" class="w-5 h-5 text-white/40 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="relative z-10 w-full max-w-xl flex-1 flex flex-col justify-center px-4 py-3">
+
+    <!-- ========================================== -->
+    <!-- ЭКРАН 1: ВХОД ПО НИКНЕЙМУ (FIX: один блок, без рандома) -->
+    <!-- ========================================== -->
+    <section id="screen-welcome" class="screen active flex-col items-center text-center my-auto">
+      <div class="liquid-glass rounded-[34px] p-7 sm:p-9 w-full relative overflow-hidden">
+        <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-64 h-36 bg-purple-600/30 blur-3xl pointer-events-none"></div>
+
+        <div class="w-20 h-20 mx-auto mb-5 rounded-[26px] liquid-pill flex items-center justify-center shadow-lg relative">
+          <svg class="w-10 h-10 text-purple-300 svg-glow-purple" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <rect x="2" y="6" width="20" height="12" rx="6" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 12h4M8 10v4" />
+            <circle cx="15.5" cy="10.5" r="1" fill="currentColor" />
+            <circle cx="17.5" cy="13.5" r="1" fill="currentColor" />
+          </svg>
+        </div>
+
+        <h1 class="text-3xl sm:text-4xl font-black tracking-tight bg-gradient-to-r from-white via-purple-200 to-cyan-200 bg-clip-text text-transparent mb-7">
+          Liquid Arcade
+        </h1>
+
+        <!-- FIX: одно поле + аватар, без кнопки "случайный ник" -->
+        <div class="flex items-center gap-3 mb-5">
+          <div id="welcome-avatar" class="w-14 h-14 rounded-2xl shrink-0 flex items-center justify-center border border-white/25 shadow-inner transition-all duration-300"></div>
+          <div class="flex-1">
+            <input
+              id="input-nickname"
+              type="text"
+              maxlength="16"
+              placeholder="Введи свой никнейм"
+              autocomplete="off"
+              class="w-full h-14 pl-4 pr-4 rounded-2xl bg-white/10 border border-white/20 text-white placeholder-white/40 font-bold text-base focus:outline-none focus:border-purple-400 focus:bg-white/15 transition-all"
+            />
+          </div>
+        </div>
+
+        <button onclick="App.enterLobby()" class="w-full h-14 rounded-2xl btn-primary btn-spring font-bold text-base sm:text-lg text-white tracking-wide flex items-center justify-center gap-2">
+          <span>Играть</span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+        </button>
+        <p class="text-[11px] text-white/40 mt-3">Введи ник, чтобы начать. Никнейм можно изменить позже.</p>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- ЭКРАН 2: ЛОББИ (без изменений, кроме мелочей) -->
+    <!-- ========================================== -->
+    <section id="screen-lobby" class="screen flex-col gap-4 w-full my-auto">
+
+      <div class="liquid-glass rounded-[28px] p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-3 min-w-0">
+            <div id="lobby-avatar" class="w-12 h-12 rounded-2xl shrink-0 flex items-center justify-center border border-white/25 shadow"></div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span id="lobby-nickname" class="font-extrabold text-base sm:text-lg text-white truncate">Игрок</span>
+                <button onclick="App.editNickname()" class="text-white/45 hover:text-white p-1 shrink-0" aria-label="Изменить ник">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                </button>
+              </div>
+              <p id="lobby-status-text" class="text-xs text-purple-300/90 font-semibold truncate">Онлайн</p>
+            </div>
+          </div>
+
+          <div class="liquid-pill px-3.5 py-2 rounded-2xl flex items-center gap-2 shrink-0">
+            <svg class="w-5 h-5 text-amber-300 svg-glow-amber" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8m-4-4v4m-5-9a5 5 0 0010 0V4H7v8zm10-6h3v2a3 3 0 01-3 3m-10-5H4v2a3 3 0 003 3"/>
+            </svg>
+            <span id="lobby-wins" class="text-base font-black text-white">0</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-black/40 border border-white/10">
+          <button id="mode-btn-bot" onclick="App.setPlayMode('bot')" class="mode-tab btn-spring py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 bg-white/15 text-white shadow">
+            <svg class="w-4 h-4 text-purple-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="4" y="7" width="16" height="12" rx="3"/><path stroke-linecap="round" d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/>
+            </svg>
+            <span>ИИ</span>
+          </button>
+          <button id="mode-btn-local" onclick="App.setPlayMode('local')" class="mode-tab btn-spring py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 text-white/60">
+            <svg class="w-4 h-4 text-cyan-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+            <span>1 Экран</span>
+          </button>
+          <button id="mode-btn-online" onclick="App.setPlayMode('online')" class="mode-tab btn-spring py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 text-white/60">
+            <svg class="w-4 h-4 text-fuchsia-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M3.6 9h16.8M3.6 15h16.8M11.5 3a17 17 0 000 18M12.5 3a17 17 0 010 18"/>
+            </svg>
+            <span>Онлайн</span>
+          </button>
+        </div>
+
+        <div id="online-panel" class="hidden mt-3.5 pt-3.5 border-t border-white/10">
+          <div id="online-disconnected" class="flex flex-col gap-2.5">
+            <button onclick="Network.createRoom()" class="w-full btn-primary btn-spring py-3 px-4 rounded-2xl text-xs sm:text-sm font-bold text-white flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+              <span>Создать комнату</span>
+            </button>
+            <div class="flex gap-2">
+              <input id="input-room-code" type="text" maxlength="6" placeholder="Код комнаты" class="flex-1 h-11 px-3.5 rounded-xl bg-white/10 border border-white/15 text-center uppercase tracking-widest font-bold text-sm text-white placeholder-white/35 focus:outline-none focus:border-purple-400" />
+              <button onclick="Network.joinRoomFromInput()" class="liquid-pill btn-spring px-4 rounded-xl text-xs sm:text-sm font-bold text-cyan-300">Войти</button>
+            </div>
+          </div>
+
+          <div id="online-connected" class="hidden flex items-center justify-between bg-purple-500/15 border border-purple-400/30 rounded-2xl p-3">
+            <div>
+              <div class="text-xs text-emerald-300 font-bold flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                <span id="online-peer-status">Ожидание...</span>
+              </div>
+              <div class="text-[11px] text-white/65 mt-0.5">Код: <strong id="online-code-display" class="text-white tracking-widest">----</strong></div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="App.copyInviteLink()" class="liquid-pill btn-spring px-3 py-2 rounded-xl text-xs font-bold text-cyan-200 flex items-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                <span>Ссылка</span>
+              </button>
+              <button onclick="Network.disconnect()" class="bg-rose-500/20 border border-rose-400/30 btn-spring w-8 h-8 rounded-xl flex items-center justify-center text-rose-200" aria-label="Выйти">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-3">
+        <button onclick="App.launchGame('rps')" class="liquid-glass btn-spring rounded-[26px] p-4 sm:p-5 text-left flex items-center gap-4 group">
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-fuchsia-500/25 to-purple-600/25 border border-fuchsia-400/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <svg class="w-7 h-7 text-fuchsia-300 svg-glow-purple" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 11V6a1.5 1.5 0 013 0v5m0-4V5a1.5 1.5 0 013 0v6m0-3a1.5 1.5 0 013 0v5a6 6 0 01-6 6h-2a6 6 0 01-5.65-4L5.5 12.5a1.5 1.5 0 012.6-1.5L9 12.5"/>
+            </svg>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 class="font-extrabold text-base sm:text-lg text-white truncate">Цу-е-фа</h3>
+            <p class="text-xs text-white/50 truncate mt-0.5">Камень • Ножницы • Бумага</p>
+          </div>
+          <div class="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white/75 shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </div>
+        </button>
+
+        <button onclick="App.launchGame('ttt')" class="liquid-glass btn-spring rounded-[26px] p-4 sm:p-5 text-left flex items-center gap-4 group">
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-500/25 to-indigo-600/25 border border-cyan-400/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <svg class="w-7 h-7 text-cyan-300 svg-glow-cyan" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" d="M4 4l5 5m0-5L4 9M15 15l5 5m0-5l-5 5"/>
+              <circle cx="17.5" cy="6.5" r="2.7"/>
+              <circle cx="6.5" cy="17.5" r="2.7"/>
+            </svg>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 class="font-extrabold text-base sm:text-lg text-white truncate">Крестики-Нолики</h3>
+            <p class="text-xs text-white/50 truncate mt-0.5">Классика • Без ничьих</p>
+          </div>
+          <div class="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white/75 shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </div>
+        </button>
+
+        <button onclick="App.launchGame('duel')" class="liquid-glass btn-spring rounded-[26px] p-4 sm:p-5 text-left flex items-center gap-4 group">
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-500/25 to-pink-600/25 border border-violet-400/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <svg class="w-7 h-7 text-amber-300 svg-glow-amber" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+            </svg>
+          </div>
+          <div class="flex-1 min-w-0">
+            <h3 class="font-extrabold text-base sm:text-lg text-white truncate">Неоновая Дуэль</h3>
+            <p class="text-xs text-white/50 truncate mt-0.5">Реакция • Миллисекунды</p>
+          </div>
+          <div class="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center text-white/75 shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- ПАНЕЛЬ СЧЁТА (без изменений) -->
+    <div id="scoreboard-bar" class="hidden liquid-glass rounded-2xl px-3.5 py-2.5 mb-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div id="p1-avatar" class="w-9 h-9 rounded-xl flex items-center justify-center border border-white/25 shrink-0"></div>
+        <div class="min-w-0">
+          <div id="p1-name" class="text-xs sm:text-sm font-bold text-white truncate">Вы</div>
+          <div id="p1-status" class="text-[11px] text-cyan-300 font-semibold truncate">Готов</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 px-3 py-1 rounded-xl bg-black/40 border border-white/10 shrink-0">
+        <span id="p1-score" class="text-lg font-black text-cyan-300">0</span>
+        <span class="text-xs text-white/35 font-bold">:</span>
+        <span id="p2-score" class="text-lg font-black text-fuchsia-300">0</span>
+      </div>
+      <div class="flex items-center gap-2.5 min-w-0 text-right justify-end">
+        <div class="min-w-0">
+          <div id="p2-name" class="text-xs sm:text-sm font-bold text-white truncate">Соперник</div>
+          <div id="p2-status" class="text-[11px] text-fuchsia-300 font-semibold truncate">Ожидание</div>
+        </div>
+        <div id="p2-avatar" class="w-9 h-9 rounded-xl flex items-center justify-center border border-white/25 shrink-0"></div>
+      </div>
+    </div>
+
+    <!-- Игры: без изменений в разметке (RPS, TTT, Duel) -->
+    <section id="screen-rps" class="screen flex-col items-center w-full my-auto">
+      <div id="rps-arena" class="liquid-glass rounded-[32px] p-4 sm:p-6 w-full flex flex-col items-center justify-between relative overflow-hidden min-h-[440px] sm:min-h-[480px]">
+        <div class="w-full flex flex-col items-center">
+          <div id="rps-top-badge" class="liquid-pill px-3 py-1 rounded-full text-[11px] font-bold text-fuchsia-200 mb-1">Ожидание</div>
+          <div class="hand-stage h-36 sm:h-40 flex items-center justify-center">
+            <div id="hand-top" class="hand-wrapper w-32 h-32 sm:w-36 sm:h-36 drop-shadow-[0_14px_24px_rgba(236,72,153,0.35)]"></div>
+          </div>
+        </div>
+        <div class="my-2 text-center z-10">
+          <div class="px-5 py-2 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md">
+            <span id="rps-status-text" class="text-base sm:text-xl font-black tracking-wide bg-gradient-to-r from-cyan-200 via-white to-fuchsia-200 bg-clip-text text-transparent">Выбери жест</span>
+          </div>
+        </div>
+        <div class="w-full flex flex-col items-center">
+          <div class="hand-stage h-36 sm:h-40 flex items-center justify-center">
+            <div id="hand-bottom" class="hand-wrapper w-32 h-32 sm:w-36 sm:h-36 drop-shadow-[0_14px_24px_rgba(34,211,238,0.35)]"></div>
+          </div>
+          <div id="rps-bottom-badge" class="liquid-pill px-3 py-1 rounded-full text-[11px] font-bold text-cyan-200 mt-1">Твой ход</div>
+        </div>
+        <div id="rps-controls" class="w-full grid grid-cols-3 gap-2.5 mt-4">
+          <button onclick="RPSGame.choose('rock')" class="liquid-pill btn-spring py-3.5 px-2 rounded-2xl flex flex-col items-center gap-1.5 border border-white/15 hover:border-cyan-400/50">
+            <svg class="w-7 h-7 text-cyan-300 svg-glow-cyan" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 11V8a2 2 0 014 0v3m0-3a2 2 0 014 0v3m0-2a2 2 0 014 0v4a6 6 0 01-6 6h-2a6 6 0 01-6-6v-2a2 2 0 012-2h4"/>
+            </svg>
+            <span class="text-xs font-bold text-white/90">Камень</span>
+          </button>
+          <button onclick="RPSGame.choose('scissors')" class="liquid-pill btn-spring py-3.5 px-2 rounded-2xl flex flex-col items-center gap-1.5 border border-white/15 hover:border-fuchsia-400/50">
+            <svg class="w-7 h-7 text-fuchsia-300 svg-glow-purple" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.12 15.88L19 5M15.88 15.88L5 5"/>
+            </svg>
+            <span class="text-xs font-bold text-white/90">Ножницы</span>
+          </button>
+          <button onclick="RPSGame.choose('paper')" class="liquid-pill btn-spring py-3.5 px-2 rounded-2xl flex flex-col items-center gap-1.5 border border-white/15 hover:border-purple-400/50">
+            <svg class="w-7 h-7 text-purple-300 svg-glow-purple" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 11V4.5a1.5 1.5 0 013 0V11m0-7.5a1.5 1.5 0 013 0V11m0-6.5a1.5 1.5 0 013 0V13a6 6 0 01-6 6h-2a6 6 0 01-5.6-3.9L4.5 12a1.5 1.5 0 012.7-1.3L8 12.5"/>
+            </svg>
+            <span class="text-xs font-bold text-white/90">Бумага</span>
+          </button>
+        </div>
+        <button id="rps-next-btn" onclick="RPSGame.nextRound()" class="hidden w-full mt-4 h-12 rounded-2xl btn-primary btn-spring font-bold text-sm text-white">Ещё раунд</button>
+      </div>
+    </section>
+
+    <section id="screen-ttt" class="screen flex-col items-center w-full my-auto">
+      <div class="liquid-glass rounded-[32px] p-5 sm:p-6 w-full flex flex-col items-center">
+        <div class="w-full flex items-center justify-between mb-4 gap-2">
+          <div class="flex p-1 rounded-xl bg-black/40 border border-white/10 text-xs font-bold">
+            <button id="ttt-sub-classic" onclick="TTTGame.setVariant('classic')" class="px-3 py-1.5 rounded-lg bg-white/15 text-white transition">Классика</button>
+            <button id="ttt-sub-infinity" onclick="TTTGame.setVariant('infinity')" class="px-3 py-1.5 rounded-lg text-white/55 transition">Без ничьих</button>
+          </div>
+          <button onclick="TTTGame.resetBoard(true)" class="liquid-pill btn-spring px-3 py-1.5 rounded-xl text-xs font-bold text-white/85 flex items-center gap-1">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span>Сброс</span>
+          </button>
+        </div>
+        <div id="ttt-turn-banner" class="mb-4 px-4 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-bold text-cyan-200">Твой ход (X)</div>
+        <div id="ttt-grid" class="relative w-full max-w-[320px] aspect-square grid grid-cols-3 gap-2.5 p-2.5 rounded-[26px] bg-black/40 border border-white/10 shadow-inner"></div>
+      </div>
+    </section>
+
+    <section id="screen-duel" class="screen flex-col items-center w-full my-auto">
+      <div class="liquid-glass rounded-[32px] p-5 sm:p-6 w-full flex flex-col items-center">
+        <div id="duel-pad" onclick="DuelGame.handleTap('p1')" class="w-full h-64 sm:h-72 rounded-[28px] bg-white/5 border-2 border-white/15 flex flex-col items-center justify-center p-6 text-center cursor-pointer transition-all duration-150 active:scale-[0.98] relative overflow-hidden">
+          <div id="duel-icon" class="mb-3 transition-transform duration-200"></div>
+          <div id="duel-main-text" class="text-xl sm:text-2xl font-black text-white">Неоновая Дуэль</div>
+          <div id="duel-sub-text" class="text-xs sm:text-sm text-white/55 mt-1.5">Нажми после вспышки</div>
+        </div>
+        <div id="duel-local-split" class="hidden w-full grid grid-cols-2 gap-3 mt-4">
+          <button onclick="DuelGame.handleTap('p1')" class="h-20 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 active:bg-cyan-500/40 font-black text-cyan-200 text-sm">ИГРОК 1</button>
+          <button onclick="DuelGame.handleTap('p2')" class="h-20 rounded-2xl bg-fuchsia-500/20 border border-fuchsia-400/40 active:bg-fuchsia-500/40 font-black text-fuchsia-200 text-sm">ИГРОК 2</button>
+        </div>
+        <button id="duel-start-btn" onclick="DuelGame.startRound(true)" class="w-full mt-4 h-13 py-3.5 rounded-2xl btn-primary btn-spring font-bold text-sm sm:text-base text-white flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          <span>Старт</span>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Чат -->
+  <div id="chat-drawer" class="chat-drawer fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-3 pointer-events-none">
+    <div class="liquid-glass rounded-[28px] w-full max-w-xl p-4 flex flex-col gap-3 shadow-2xl border border-white/20">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+          <span class="text-sm font-extrabold text-white">Чат</span>
+        </div>
+        <button onclick="Chat.toggle(false)" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/75" aria-label="Закрыть чат">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="chat-messages" class="h-44 overflow-y-auto flex flex-col gap-2 pr-1"></div>
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <button onclick="Chat.sendQuick('GG')" class="liquid-pill btn-spring px-3 py-1 rounded-xl text-xs font-bold text-cyan-200 shrink-0">GG</button>
+        <button onclick="Chat.sendQuick('Удачи!')" class="liquid-pill btn-spring px-3 py-1 rounded-xl text-xs font-bold text-purple-200 shrink-0">Удачи!</button>
+        <button onclick="Chat.sendQuick('Реванш?')" class="liquid-pill btn-spring px-3 py-1 rounded-xl text-xs font-bold text-fuchsia-200 shrink-0">Реванш?</button>
+        <button onclick="Chat.sendQuick('Красиво!')" class="liquid-pill btn-spring px-3 py-1 rounded-xl text-xs font-bold text-amber-200 shrink-0">Красиво!</button>
+      </div>
+      <form onsubmit="Chat.handleSubmit(event)" class="flex items-center gap-2">
+        <input id="chat-input" type="text" maxlength="120" placeholder="Сообщение..." autocomplete="off" class="flex-1 h-11 px-3.5 rounded-2xl bg-white/10 border border-white/15 text-sm text-white placeholder-white/40 focus:outline-none focus:border-cyan-400" />
+        <button type="submit" class="btn-primary btn-spring w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0" aria-label="Отправить">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    /* 1. Векторные иконки */
+    const VectorIcons = {
+      avatars: [
+        '<svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>',
+        '<svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>',
+        '<svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+        '<svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>',
+        '<svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>',
+        '<svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/></svg>'
+      ],
+      duelWait: '<svg class="w-12 h-12 text-purple-300 svg-glow-purple mx-auto" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 7v5l3 3"/></svg>',
+      duelFlash: '<svg class="w-12 h-12 text-cyan-300 svg-glow-cyan mx-auto" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>',
+      duelWin: '<svg class="w-12 h-12 text-amber-300 svg-glow-amber mx-auto" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8m-4-4v4m-5-9a5 5 0 0010 0V4H7v8zm10-6h3v2a3 3 0 01-3 3m-10-5H4v2a3 3 0 003 3"/></svg>',
+      duelLose: '<svg class="w-12 h-12 text-rose-400 mx-auto" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M15 9l-6 6M9 9l6 6"/></svg>'
+    };
+
+    /* 2. Звук */
+    const SoundEngine = {
+      ctx: null, isMuted: false, musicInterval: null, chordIndex: 0, isPlayingMusic: false,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        if (!this.isPlayingMusic && !this.isMuted) this.startAmbientMusic();
+      },
+      toggleMute() {
+        this.init();
+        this.isMuted = !this.isMuted;
+        document.getElementById('icon-sound-on').classList.toggle('hidden', this.isMuted);
+        document.getElementById('icon-sound-off').classList.toggle('hidden', !this.isMuted);
+        if (this.isMuted) this.stopAmbientMusic();
+        else { this.startAmbientMusic(); this.playTap(); }
+      },
+      startAmbientMusic() {
+        if (this.musicInterval) clearInterval(this.musicInterval);
+        this.isPlayingMusic = true;
+        const chords = [
+          [174.61, 220.00, 261.63, 329.63],
+          [164.81, 196.00, 246.94, 293.66],
+          [146.83, 174.61, 220.00, 261.63],
+          [130.81, 196.00, 246.94, 329.63]
+        ];
+        const playChord = () => {
+          if (this.isMuted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const notes = chords[this.chordIndex % chords.length];
+          this.chordIndex++;
+          notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            const filter = this.ctx.createBiquadFilter();
+            osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(660, now);
+            gain.gain.setValueAtTime(0.0001, now + idx * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.02, now + idx * 0.08 + 0.6);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.6);
+            osc.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.08); osc.stop(now + 3.7);
+          });
+        };
+        playChord();
+        this.musicInterval = setInterval(playChord, 3800);
+      },
+      stopAmbientMusic() {
+        if (this.musicInterval) { clearInterval(this.musicInterval); this.musicInterval = null; }
+        this.isPlayingMusic = false;
+      },
+      playTone(freq, duration = 0.14, type = 'sine', volume = 0.12, slideTo = null) {
+        if (this.isMuted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + duration);
+      },
+      playTap() { this.playTone(540, 0.08, 'sine', 0.09, 780); },
+      playChat() { this.playTone(660, 0.09, 'sine', 0.08, 880); },
+      playPump(step) { const freqs = [260, 310, 390]; this.playTone(freqs[step] || 300, 0.16, 'triangle', 0.14, 180); },
+      playReveal() { this.playTone(440, 0.22, 'triangle', 0.16, 660); },
+      playWin() { [523.25, 659.25, 783.99, 1046.50].forEach((f, i) => setTimeout(() => this.playTone(f, 0.24, 'triangle', 0.12), i * 85)); },
+      playLose() { [340, 290, 220].forEach((f, i) => setTimeout(() => this.playTone(f, 0.22, 'sawtooth', 0.055), i * 110)); },
+      playDraw() { this.playTone(380, 0.15, 'sine', 0.1); setTimeout(() => this.playTone(380, 0.2, 'sine', 0.1), 140); },
+      playFlash() { this.playTone(880, 0.28, 'sine', 0.17, 1320); },
+      // SURPRISE: фанфары для Златы
+      playZlataFanfare() {
+        [392, 523.25, 659.25, 783.99, 1046.50].forEach((f, i) =>
+          setTimeout(() => this.playTone(f, 0.35, 'triangle', 0.16), i * 120)
+        );
+      }
+    };
+
+    /* 3. Частицы */
+    const Particles = {
+      canvas: document.getElementById('fx-canvas'), ctx: null, items: [], running: false,
+      init() {
+        this.ctx = this.canvas.getContext('2d');
+        const resize = () => { this.canvas.width = window.innerWidth; this.canvas.height = window.innerHeight; };
+        resize(); window.addEventListener('resize', resize);
+      },
+      burst(x = window.innerWidth / 2, y = window.innerHeight / 2, colors = ['#22d3ee', '#a855f7', '#ec4899', '#fbbf24']) {
+        for (let i = 0; i < 40; i++) {
+          const angle = (Math.PI * 2 * i) / 40 + (Math.random() - 0.5) * 0.3;
+          const speed = 3 + Math.random() * 6;
+          this.items.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 2, size: 3.5 + Math.random() * 4.5, color: colors[Math.floor(Math.random() * colors.length)], alpha: 1, gravity: 0.18 });
+        }
+        if (!this.running) this.loop();
+      },
+      loop() {
+        this.running = true;
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        this.items.forEach(p => {
+          p.x += p.vx; p.y += p.vy; p.vy += p.gravity; p.alpha -= 0.022;
+          this.ctx.globalAlpha = Math.max(0, p.alpha);
+          this.ctx.fillStyle = p.color;
+          this.ctx.beginPath(); this.ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); this.ctx.fill();
+        });
+        this.items = this.items.filter(p => p.alpha > 0);
+        if (this.items.length > 0) requestAnimationFrame(() => this.loop());
+        else this.running = false;
+      }
+    };
+
+    /* 4. Руки (без изменений — пропущено для краткости, но в файле полный HandArt из оригинала) */
+    const HandArt = {
+      getSVG(gesture = 'rock', isTop = false) {
+        const uid = isTop ? 'top' : 'bot';
+        const transform = isTop ? 'transform="scale(1, -1) translate(0, -200)"' : '';
+        const defs = `
+          <defs>
+            <linearGradient id="skinMain-${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ffd5b8"/><stop offset="55%" stop-color="#f3b089"/><stop offset="100%" stop-color="#d4845c"/>
+            </linearGradient>
+            <linearGradient id="skinShadow-${uid}" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#d98a64"/><stop offset="100%" stop-color="#a85a38"/>
+            </linearGradient>
+            <linearGradient id="cuffGrad-${uid}" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="${isTop ? '#ec4899' : '#06b6d4'}"/><stop offset="100%" stop-color="${isTop ? '#9333ea' : '#3b82f6'}"/>
+            </linearGradient>
+          </defs>`;
+        const wrist = `<path d="M74,155 L126,155 L131,196 L69,196 Z" fill="url(#cuffGrad-${uid})"/><rect x="67" y="150" width="66" height="14" rx="7" fill="rgba(255,255,255,0.28)"/>`;
+        if (gesture === 'rock') {
+          return `<svg viewBox="0 0 200 200" class="w-full h-full overflow-visible">${defs}<g ${transform}>${wrist}
+            <rect x="52" y="68" width="96" height="88" rx="38" fill="url(#skinMain-${uid})" stroke="#b96d49" stroke-width="2.5"/>
+            <rect x="54" y="58" width="22" height="44" rx="11" fill="url(#skinMain-${uid})" stroke="#b96d49" stroke-width="2.2"/>
+            <rect x="76" y="52" width="23" height="48" rx="11.5" fill="url(#skinMain-${uid})" stroke="#b96d49" stroke-width="2.2"/>
+            <rect x="99" y="54" width="23" height="46" rx="11.5" fill="url(#skinMain-${uid})" stroke="#b96d49" stroke-width="2.2"/>
+            <rect x="122" y="62" width="21" height="40" rx="10.5" fill="url(#skinMain-${uid})" stroke="#b96d49" stroke-width="2.2"/>
+            <path d="M66,116 Q100,126 134,114" fill="none" stroke="#b96d49" stroke-width="2.5" stroke-linecap="round" opacity="0.65"/>
+            <path d="M48,104 C44,86 64,78 88,84 L106,90 C116,93 116,108 104,111 L68,113 C56,114 50,111 48,104 Z" fill="url(#skinMain-${uid})" stroke="#a85a38" stroke-width="2.5"/>
+            <ellipse cx="88" cy="64" rx="5" ry="9" fill="rgba(255,255,255,0.35)"/><ellipse cx="110" cy="66" rx="5" ry="9" fill="rgba(255,255,255,0.35)"/>
+          </g></svg>`;
+        }
+        if (gesture === 'scissors') {
+          return `<svg viewBox="0 0 200 200" class="w-full h-full overflow-visible">${defs}<g ${transform}>${wrist}
+            <rect x="56" y="82" width="88" height="74" rx="34" fill="url(#skinMain-${uid})" stroke="#b96d49" stroke-width="2.5"/>
+            <g transform="rotate(-14 82 90)"><rect x="68" y="16" width="23" height="82" rx="11.5" fill="url(#skinMain-${uid})" stroke="#b96d49" stroke-width="2.3"/><ellipse cx="79.5" cy="28" rx="6" ry="8" fill="rgba(255,255,255,0.35)"/><line x1="73" y1="54" x2="86" y2="54" stroke="#c77a54" stroke-width="1.8" stroke-linecap="round"/></g>
+            <g transform="rotate(14 114 90)"><rect x="102" y="14" width="23" height="84" rx="11.5" fill="url(#skinMain-${uid})" stroke="#b96d49" stroke-width="2.3"/><ellipse cx="113.5" cy="26" rx="6" ry="8" fill="rgba(255,255,255,0.35)"/><line x1="107" y1="53" x2="120" y2="53" stroke="#c77a54" stroke-width="1.8" stroke-linecap="round"/></g>
+            <rect x="102" y="84" width="22" height="36" rx="11" fill="url(#skinShadow-${uid})" stroke="#a85a38" stroke-width="2"/>
+            <rect x="123" y="90" width="20" height="33" rx="10" fill="url(#skinShadow-${uid})" stroke="#a85a38" stroke-width="2"/>
+            <path d="M52,110 C50,94 70,88 94,95 L110,101 C119,104 117,118 106,120 L70,121 C58,121 53,117 52,110 Z" fill="url(#skinMain-${uid})" stroke="#a85a38" stroke-width="2.4"/>
+          </g></svg>`;
+        }
+        return `<svg viewBox="0 0 200 200" class="w-full h-full overflow-visible">${defs}<g ${transform}>${wrist}
+          <g transform="rotate(-36 58 122)"><rect x="34" y="82" width="22" height="54" rx="11" fill="url(#skinMain-${uid})" stroke="#b96d49" stroke-width="2.2"/></g>
+          <rect x="57" y="26" width="20" height="76" rx="10" fill="url(#skinMain-${uid})" stroke="#b96d49" stroke-width="2.2"/>
+          <rect x="80" y="14" width="21" height="86" rx="10.5" fill="url(#skinMain-${uid})" stroke="#b96d49" stroke-width="2.2"/>
+          <rect x="104" y="19" width="21" height="82" rx="10.5" fill="url(#skinMain-${uid})" stroke="#b96d49" stroke-width="2.2"/>
+          <rect x="128" y="34" width="19" height="68" rx="9.5" fill="url(#skinMain-${uid})" stroke="#b96d49" stroke-width="2.2"/>
+          <rect x="56" y="82" width="91" height="74" rx="32" fill="url(#skinMain-${uid})" stroke="#b96d49" stroke-width="2.4"/>
+          <path d="M72,106 Q98,114 130,104" fill="none" stroke="#c77a54" stroke-width="2.2" stroke-linecap="round" opacity="0.7"/>
+          <path d="M78,124 Q102,132 124,122" fill="none" stroke="#c77a54" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+          <ellipse cx="67" cy="36" rx="4.5" ry="6.5" fill="rgba(255,255,255,0.35)"/><ellipse cx="90.5" cy="24" rx="5" ry="7" fill="rgba(255,255,255,0.35)"/>
+          <ellipse cx="114.5" cy="29" rx="5" ry="7" fill="rgba(255,255,255,0.35)"/><ellipse cx="137.5" cy="43" rx="4" ry="6" fill="rgba(255,255,255,0.35)"/>
+        </g></svg>`;
+      }
+    };
+
+    /* 5. Чат */
+    const Chat = {
+      isOpen: false, unread: 0,
+      toggle(forceState = null) {
+        SoundEngine.playTap();
+        this.isOpen = forceState !== null ? forceState : !this.isOpen;
+        document.getElementById('chat-drawer').classList.toggle('open', this.isOpen);
+        if (this.isOpen) {
+          this.unread = 0; this.updateBadge();
+          const box = document.getElementById('chat-messages');
+          box.scrollTop = box.scrollHeight;
+        }
+      },
+      updateBadge() {
+        const badge = document.getElementById('chat-unread-badge');
+        if (this.unread > 0 && !this.isOpen) { badge.textContent = this.unread > 9 ? '9+' : this.unread; badge.classList.remove('hidden'); }
+        else badge.classList.add('hidden');
+      },
+      handleSubmit(e) {
+        e.preventDefault();
+        const input = document.getElementById('chat-input');
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = ''; this.sendMessage(text);
+      },
+      sendQuick(text) { SoundEngine.playTap(); this.sendMessage(text); },
+      sendMessage(text) {
+        this.appendMessage(State.p1.name, text, true);
+        if (State.playMode === 'online' && Network.connected) Network.send({ type: 'chat', sender: State.p1.name, text });
+        else if (State.playMode === 'bot') {
+          setTimeout(() => {
+            const replies = ['GG!', 'Отличный ход', 'Ещё раунд?', 'Неплохо!'];
+            this.receiveMessage(State.p2.name, replies[Math.floor(Math.random() * replies.length)]);
+          }, 650);
+        }
+      },
+      receiveMessage(sender, text) {
+        SoundEngine.playChat();
+        this.appendMessage(sender, text, false);
+        if (!this.isOpen) { this.unread++; this.updateBadge(); App.toast(`${sender}: ${text}`); }
+      },
+      appendMessage(sender, text, isMine) {
+        const box = document.getElementById('chat-messages');
+        const row = document.createElement('div');
+        row.className = `flex flex-col ${isMine ? 'items-end' : 'items-start'}`;
+        const bubble = document.createElement('div');
+        bubble.className = `max-w-[82%] px-3.5 py-2 rounded-2xl text-xs sm:text-sm break-words ${isMine ? 'bg-gradient-to-r from-purple-600/80 to-indigo-600/80 text-white border border-purple-400/30' : 'bg-white/10 text-white/95 border border-white/15'}`;
+        const author = document.createElement('div');
+        author.className = 'text-[10px] font-bold opacity-60 mb-0.5';
+        author.textContent = sender;
+        const body = document.createElement('div');
+        body.textContent = text;
+        bubble.appendChild(author); bubble.appendChild(body); row.appendChild(bubble);
+        box.appendChild(row); box.scrollTop = box.scrollHeight;
+      }
+    };
+
+    /* 6. P2P */
+    const Network = {
+      peer: null, conn: null, roomCode: '', isHost: false, connected: false,
+      generateCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let res = '';
+        for (let i = 0; i < 4; i++) res += chars[Math.floor(Math.random() * chars.length)];
+        return res;
+      },
+      createRoom(customCode = null) {
+        SoundEngine.init();
+        this.cleanup();
+        this.isHost = true;
+        this.roomCode = customCode || this.generateCode();
+        const peerId = `liquid-arcade-${this.roomCode}`;
+        this.peer = new Peer(peerId);
+        document.getElementById('online-disconnected').classList.add('hidden');
+        document.getElementById('online-connected').classList.remove('hidden');
+        document.getElementById('online-code-display').textContent = this.roomCode;
+        document.getElementById('online-peer-status').textContent = 'Ожидание...';
+        this.peer.on('open', () => {
+          document.getElementById('room-badge').classList.remove('hidden');
+          document.getElementById('room-code-text').textContent = this.roomCode;
+          App.copyInviteLink(true);
+        });
+        this.peer.on('connection', (connection) => {
+          if (this.conn && this.conn.open) { connection.close(); return; }
+          this.setupConnection(connection);
+        });
+        this.peer.on('error', (err) => {
+          if (err.type === 'unavailable-id') this.createRoom();
+          else App.toast('Ошибка сети P2P');
+        });
+      },
+      joinRoomFromInput() {
+        const code = document.getElementById('input-room-code').value.trim().toUpperCase();
+        if (code.length < 4) { App.toast('Введи код комнаты'); return; }
+        this.joinRoom(code);
+      },
+      joinRoom(code) {
+        SoundEngine.init();
+        this.cleanup();
+        this.isHost = false;
+        this.roomCode = code.toUpperCase();
+        this.peer = new Peer();
+        App.toast(`Подключение к ${this.roomCode}...`);
+        this.peer.on('open', () => {
+          const connection = this.peer.connect(`liquid-arcade-${this.roomCode}`, { reliable: true });
+          this.setupConnection(connection);
+        });
+        this.peer.on('error', () => { App.toast('Комната не найдена'); this.disconnect(); });
+      },
+      setupConnection(connection) {
+        this.conn = connection;
+        this.conn.on('open', () => {
+          this.connected = true;
+          document.getElementById('online-disconnected').classList.add('hidden');
+          document.getElementById('online-connected').classList.remove('hidden');
+          document.getElementById('online-code-display').textContent = this.roomCode;
+          document.getElementById('room-badge').classList.remove('hidden');
+          document.getElementById('room-code-text').textContent = this.roomCode;
+          this.send({ type: 'hello', nickname: State.p1.name, avatarIdx: State.p1.avatarIdx });
+        });
+        this.conn.on('data', (data) => this.handleMessage(data));
+        this.conn.on('close', () => {
+          App.toast('Соперник вышел');
+          this.connected = false;
+          document.getElementById('online-peer-status').textContent = 'Отключён';
+          State.p2.name = 'Ожидание';
+          App.updateScoreboard();
+        });
+      },
+      send(payload) { if (this.conn && this.conn.open) this.conn.send(payload); },
+      handleMessage(msg) {
+        switch (msg.type) {
+          case 'hello':
+            State.p2.name = msg.nickname;
+            State.p2.avatarIdx = msg.avatarIdx ?? 1;
+            document.getElementById('online-peer-status').textContent = msg.nickname;
+            document.getElementById('lobby-status-text').textContent = msg.nickname;
+            App.updateScoreboard(); SoundEngine.playWin(); App.toast(`${msg.nickname} в комнате`);
+            if (this.isHost) this.send({ type: 'hello-ack', nickname: State.p1.name, avatarIdx: State.p1.avatarIdx, currentGame: State.currentGame });
+            break;
+          case 'hello-ack':
+            State.p2.name = msg.nickname;
+            State.p2.avatarIdx = msg.avatarIdx ?? 1;
+            document.getElementById('online-peer-status').textContent = msg.nickname;
+            document.getElementById('lobby-status-text').textContent = msg.nickname;
+            App.updateScoreboard(); SoundEngine.playWin(); App.toast(`Подключено: ${msg.nickname}`);
+            if (msg.currentGame && msg.currentGame !== 'lobby') App.launchGame(msg.currentGame, false);
+            break;
+          case 'chat': Chat.receiveMessage(msg.sender, msg.text); break;
+          case 'launch-game': App.launchGame(msg.game, false); break;
+          case 'rps-choice': RPSGame.receiveRemoteChoice(msg.choice); break;
+          case 'rps-next': RPSGame.nextRound(false); break;
+          case 'ttt-move': TTTGame.receiveRemoteMove(msg.index); break;
+          case 'ttt-reset': TTTGame.resetBoard(false); break;
+          case 'ttt-variant': TTTGame.setVariant(msg.variant, false); break;
+          case 'duel-start': DuelGame.scheduleFlash(msg.delay); break;
+          case 'duel-tap': DuelGame.receiveRemoteTap(msg.result, msg.time); break;
+        }
+      },
+      cleanup() {
+        if (this.conn) { try { this.conn.close(); } catch (e) {} this.conn = null; }
+        if (this.peer) { try { this.peer.destroy(); } catch (e) {} this.peer = null; }
+        this.connected = false;
+      },
+      disconnect() {
+        this.cleanup();
+        document.getElementById('online-disconnected').classList.remove('hidden');
+        document.getElementById('online-connected').classList.add('hidden');
+        document.getElementById('room-badge').classList.add('hidden');
+        document.getElementById('lobby-status-text').textContent = 'Онлайн';
+      }
+    };
+
+    /* 7. Состояние */
+    const State = {
+      playMode: 'bot', currentGame: 'welcome', totalWins: 0,
+      p1: { name: 'Игрок', avatarIdx: 0, color: 'linear-gradient(135deg, #06b6d4, #6366f1)', score: 0 },
+      p2: { name: 'ИИ', avatarIdx: 3, color: 'linear-gradient(135deg, #ec4899, #9333ea)', score: 0 }
+    };
+
+    const App = {
+      adjectives: ['Неон', 'Кибер', 'Лунный', 'Тихий', 'Быстрый', 'Тёмный', 'Яркий', 'Космо'],
+      nouns: ['Лис', 'Фантом', 'Самурай', 'Дракон', 'Сокол', 'Пилот', 'Волк', 'Тень'],
+
+      init() {
+        Particles.init();
+        this.createDust();
+        const input = document.getElementById('input-nickname');
+        input.addEventListener('input', () => this.updateWelcomeAvatar(input.value));
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.enterLobby(); });
+
+        // FIX: поле пустое, без рандомного автозаполнения
+        this.updateWelcomeAvatar('');
+        input.value = '';
+
+        const params = new URLSearchParams(window.location.search);
+        const inviteRoom = params.get('room');
+        if (inviteRoom) this.pendingInviteRoom = inviteRoom.toUpperCase();
+      },
+
+      // FIX: генерируем фоновые пылинки
+      createDust() {
+        const layer = document.getElementById('dust-layer');
+        if (!layer) return;
+        const count = 22;
+        for (let i = 0; i < count; i++) {
+          const d = document.createElement('div');
+          d.className = 'dust';
+          d.style.left = `${Math.random() * 100}%`;
+          d.style.top = `${60 + Math.random() * 50}%`;
+          d.style.animationDuration = `${8 + Math.random() * 12}s`;
+          d.style.animationDelay = `${Math.random() * 8}s`;
+          d.style.width = `${2 + Math.random() * 3}px`;
+          d.style.height = d.style.width;
+          d.style.background = ['#a855f7', '#22d3ee', '#ec4899'][Math.floor(Math.random() * 3)];
+          layer.appendChild(d);
+        }
+      },
+
+      getAvatarForName(name) {
+        const clean = (name || 'Player').trim();
+        let hash = 0;
+        for (let i = 0; i < clean.length; i++) hash = clean.charCodeAt(i) + ((hash << 5) - hash);
+        const idx = Math.abs(hash) % VectorIcons.avatars.length;
+        const hues = [
+          'linear-gradient(135deg, #06b6d4, #6366f1)',
+          'linear-gradient(135deg, #ec4899, #9333ea)',
+          'linear-gradient(135deg, #8b5cf6, #3b82f6)',
+          'linear-gradient(135deg, #c026d3, #6366f1)'
+        ];
+        const bg = hues[Math.abs(hash >> 2) % hues.length];
+        return { idx, bg };
+      },
+
+      // SURPRISE: проверка на "Злата"
+      isZlata(name) {
+        const n = (name || '').toLowerCase();
+        return n.includes('злат') || n.includes('zlata');
+      },
+
+      updateWelcomeAvatar(name) {
+        const { idx, bg } = this.getAvatarForName(name);
+        const el = document.getElementById('welcome-avatar');
+        el.innerHTML = VectorIcons.avatars[idx];
+        el.style.background = bg;
+        // SURPRISE: золотая аура прямо на экране ввода
+        if (this.isZlata(name)) {
+          el.style.background = 'linear-gradient(135deg, #fbbf24, #f59e0b)';
+          el.style.boxShadow = '0 0 24px rgba(251,191,36,0.8)';
+        } else {
+          el.style.boxShadow = '';
+        }
+      },
+
+      enterLobby() {
+        SoundEngine.init();
+        SoundEngine.playTap();
+        const raw = document.getElementById('input-nickname').value.trim();
+        const nick = raw || 'Игрок';
+        const { idx, bg } = this.getAvatarForName(nick);
+
+        // SURPRISE: активация золотого режима
+        const zlata = this.isZlata(nick);
+        document.body.classList.toggle('zlata-mode', zlata);
+        if (zlata) {
+          State.p1.color = 'linear-gradient(135deg, #fbbf24, #f59e0b)';
+          SoundEngine.playZlataFanfare();
+          Particles.burst(window.innerWidth/2, window.innerHeight/2, ['#fbbf24','#fde68a','#f59e0b','#facc15']);
+          setTimeout(() => this.toast('👑 Секретный режим для Златы активирован!'), 300);
+        }
+
+        State.p1.name = nick;
+        State.p1.avatarIdx = idx;
+        State.p1.color = zlata ? State.p1.color : bg;
+
+        document.getElementById('lobby-nickname').textContent = nick;
+        const lobbyAv = document.getElementById('lobby-avatar');
+        lobbyAv.innerHTML = VectorIcons.avatars[idx];
+        lobbyAv.style.background = State.p1.color;
+
+        document.getElementById('app-header').classList.remove('hidden');
+        this.showScreen('lobby');
+
+        if (this.pendingInviteRoom) {
+          const code = this.pendingInviteRoom;
+          this.pendingInviteRoom = null;
+          this.setPlayMode('online');
+          Network.joinRoom(code);
+        }
+      },
+
+      editNickname() {
+        SoundEngine.playTap();
+        document.getElementById('app-header').classList.add('hidden');
+        document.getElementById('scoreboard-bar').classList.add('hidden');
+        Chat.toggle(false);
+        this.showScreen('welcome');
+      },
+
+      setPlayMode(mode) {
+        SoundEngine.playTap();
+        State.playMode = mode;
+        ['bot', 'local', 'online'].forEach(m => {
+          const btn = document.getElementById(`mode-btn-${m}`);
+          if (m === mode) { btn.classList.add('bg-white/15', 'text-white', 'shadow'); btn.classList.remove('text-white/60'); }
+          else { btn.classList.remove('bg-white/15', 'text-white', 'shadow'); btn.classList.add('text-white/60'); }
+        });
+        const onlinePanel = document.getElementById('online-panel');
+        if (mode === 'online') {
+          onlinePanel.classList.remove('hidden');
+          State.p2.name = Network.connected ? State.p2.name : 'Друг';
+          State.p2.avatarIdx = 1;
+        } else if (mode === 'local') {
+          onlinePanel.classList.add('hidden');
+          State.p2.name = 'Игрок 2'; State.p2.avatarIdx = 2;
+        } else {
+          onlinePanel.classList.add('hidden');
+          State.p2.name = 'ИИ'; State.p2.avatarIdx = 3;
+        }
+      },
+
+      goLobby() {
+        SoundEngine.playTap();
+        State.currentGame = 'lobby';
+        document.getElementById('scoreboard-bar').classList.add('hidden');
+        this.showScreen('lobby');
+      },
+
+      launchGame(gameId, broadcast = true) {
+        SoundEngine.playTap();
+        if (State.playMode === 'online' && !Network.connected) { this.toast('Создай комнату или введи код'); return; }
+        State.currentGame = gameId;
+        State.p1.score = 0; State.p2.score = 0;
+        if (broadcast && State.playMode === 'online') Network.send({ type: 'launch-game', game: gameId });
+        document.getElementById('scoreboard-bar').classList.remove('hidden');
+        this.updateScoreboard();
+        this.showScreen(gameId);
+        if (gameId === 'rps') RPSGame.init();
+        if (gameId === 'ttt') TTTGame.init();
+        if (gameId === 'duel') DuelGame.init();
+      },
+
+      showScreen(name) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        const target = document.getElementById(`screen-${name}`);
+        if (target) target.classList.add('active');
+      },
+
+      updateScoreboard() {
+        document.getElementById('p1-name').textContent = State.p1.name;
+        const p1Av = document.getElementById('p1-avatar');
+        p1Av.innerHTML = VectorIcons.avatars[State.p1.avatarIdx % VectorIcons.avatars.length];
+        p1Av.style.background = State.p1.color;
+        document.getElementById('p1-score').textContent = State.p1.score;
+        document.getElementById('p2-name').textContent = State.p2.name;
+        const p2Av = document.getElementById('p2-avatar');
+        p2Av.innerHTML = VectorIcons.avatars[State.p2.avatarIdx % VectorIcons.avatars.length];
+        p2Av.style.background = State.p2.color;
+        document.getElementById('p2-score').textContent = State.p2.score;
+        document.getElementById('lobby-wins').textContent = State.totalWins;
+      },
+
+      setPlayerStatus(p1Text, p2Text) {
+        if (p1Text !== null) document.getElementById('p1-status').textContent = p1Text;
+        if (p2Text !== null) document.getElementById('p2-status').textContent = p2Text;
+      },
+
+      copyInviteLink(silent = false) {
+        if (!Network.roomCode) return;
+        const url = `${window.location.origin}${window.location.pathname}?room=${Network.roomCode}`;
+        const tmp = document.createElement('textarea');
+        tmp.value = url;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand('copy');
+        document.body.removeChild(tmp);
+        if (!silent) { SoundEngine.playTap(); this.toast(`Код скопирован: ${Network.roomCode}`); }
+      },
+
+      toast(text) {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        el.className = 'liquid-glass px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold text-white text-center shadow-xl border border-white/25 transition-all duration-300 opacity-0 -translate-y-2';
+        el.textContent = text;
+        container.appendChild(el);
+        requestAnimationFrame(() => el.classList.remove('opacity-0', '-translate-y-2'));
+        setTimeout(() => {
+          el.classList.add('opacity-0', '-translate-y-2');
+          setTimeout(() => el.remove(), 300);
+        }, 2500);
+      }
+    };
+
+    /* 8. RPS (без изменений) */
+    const RPSGame = {
+      p1Choice: null, p2Choice: null, isAnimating: false, localTurn: 1,
+      init() {
+        this.p1Choice = null; this.p2Choice = null; this.isAnimating = false; this.localTurn = 1;
+        document.getElementById('hand-top').innerHTML = HandArt.getSVG('rock', true);
+        document.getElementById('hand-bottom').innerHTML = HandArt.getSVG('rock', false);
+        document.getElementById('rps-controls').classList.remove('hidden');
+        document.getElementById('rps-next-btn').classList.add('hidden');
+        if (State.playMode === 'local') {
+          document.getElementById('rps-status-text').textContent = 'Ход Игрока 1';
+          document.getElementById('rps-bottom-badge').textContent = 'Игрок 1';
+          document.getElementById('rps-top-badge').textContent = 'Игрок 2';
+        } else {
+          document.getElementById('rps-status-text').textContent = 'Выбери жест';
+          document.getElementById('rps-bottom-badge').textContent = State.p1.name;
+          document.getElementById('rps-top-badge').textContent = State.p2.name;
+        }
+        App.setPlayerStatus('Выбор', 'Ожидание');
+      },
+      choose(choice) {
+        if (this.isAnimating) return;
+        SoundEngine.playTap();
+        if (State.playMode === 'bot') {
+          this.p1Choice = choice;
+          const options = ['rock', 'scissors', 'paper'];
+          this.p2Choice = options[Math.floor(Math.random() * 3)];
+          this.startCountdownAnimation();
+          return;
+        }
+        if (State.playMode === 'local') {
+          if (this.localTurn === 1) {
+            this.p1Choice = choice; this.localTurn = 2;
+            document.getElementById('rps-status-text').textContent = 'Ход Игрока 2';
+            document.getElementById('rps-bottom-badge').textContent = 'Готов';
+            App.setPlayerStatus('Готов', 'Выбор');
+          } else {
+            this.p2Choice = choice;
+            this.startCountdownAnimation();
+          }
+          return;
+        }
+        if (State.playMode === 'online') {
+          if (this.p1Choice) return;
+          this.p1Choice = choice;
+          document.getElementById('rps-status-text').textContent = 'Ожидание соперника';
+          document.getElementById('rps-bottom-badge').textContent = 'Готов';
+          App.setPlayerStatus('Готов', this.p2Choice ? 'Готов' : 'Выбор');
+          Network.send({ type: 'rps-choice', choice });
+          if (this.p2Choice) this.startCountdownAnimation();
+        }
+      },
+      receiveRemoteChoice(choice) {
+        this.p2Choice = choice;
+        document.getElementById('rps-top-badge').textContent = 'Готов';
+        App.setPlayerStatus(this.p1Choice ? 'Готов' : 'Выбор', 'Готов');
+        if (this.p1Choice && !this.isAnimating) this.startCountdownAnimation();
+      },
+      startCountdownAnimation() {
+        this.isAnimating = true;
+        document.getElementById('rps-controls').classList.add('hidden');
+        const handTop = document.getElementById('hand-top');
+        const handBot = document.getElementById('hand-bottom');
+        const statusText = document.getElementById('rps-status-text');
+        handTop.innerHTML = HandArt.getSVG('rock', true);
+        handBot.innerHTML = HandArt.getSVG('rock', false);
+        const words = ['ЦУ', 'Е', 'ФА'];
+        let step = 0;
+        const doPump = () => {
+          if (step < 3) {
+            statusText.textContent = words[step];
+            SoundEngine.playPump(step);
+            handBot.classList.remove('animate-pump-bottom');
+            handTop.classList.remove('animate-pump-top');
+            void handBot.offsetWidth;
+            handBot.classList.add('animate-pump-bottom');
+            handTop.classList.add('animate-pump-top');
+            step++;
+            setTimeout(doPump, 450);
+          } else this.revealHands();
+        };
+        doPump();
+      },
+      revealHands() {
+        const handTop = document.getElementById('hand-top');
+        const handBot = document.getElementById('hand-bottom');
+        const statusText = document.getElementById('rps-status-text');
+        const arena = document.getElementById('rps-arena');
+        SoundEngine.playReveal();
+        handTop.innerHTML = HandArt.getSVG(this.p2Choice, true);
+        handBot.innerHTML = HandArt.getSVG(this.p1Choice, false);
+        handTop.classList.add('animate-reveal');
+        handBot.classList.add('animate-reveal');
+        setTimeout(() => { handTop.classList.remove('animate-reveal'); handBot.classList.remove('animate-reveal'); }, 500);
+        const names = { rock: 'Камень', scissors: 'Ножницы', paper: 'Бумага' };
+        document.getElementById('rps-bottom-badge').textContent = names[this.p1Choice];
+        document.getElementById('rps-top-badge').textContent = names[this.p2Choice];
+        if (this.p1Choice === this.p2Choice) {
+          statusText.textContent = 'Ничья'; SoundEngine.playDraw();
+          App.setPlayerStatus('Ничья', 'Ничья');
+        } else if (
+          (this.p1Choice === 'rock' && this.p2Choice === 'scissors') ||
+          (this.p1Choice === 'scissors' && this.p2Choice === 'paper') ||
+          (this.p1Choice === 'paper' && this.p2Choice === 'rock')
+        ) {
+          State.p1.score++; State.totalWins++;
+          statusText.textContent = `Победа: ${State.p1.name}`;
+          SoundEngine.playWin(); Particles.burst();
+          arena.classList.add('shake-effect');
+          setTimeout(() => arena.classList.remove('shake-effect'), 420);
+          App.setPlayerStatus('Победа', 'Поражение');
+        } else {
+          State.p2.score++;
+          statusText.textContent = `Победа: ${State.p2.name}`;
+          SoundEngine.playLose();
+          arena.classList.add('shake-effect');
+          setTimeout(() => arena.classList.remove('shake-effect'), 420);
+          App.setPlayerStatus('Поражение', 'Победа');
+        }
+        App.updateScoreboard();
+        document.getElementById('rps-next-btn').classList.remove('hidden');
+      },
+      nextRound(broadcast = true) {
+        SoundEngine.playTap();
+        if (broadcast && State.playMode === 'online') Network.send({ type: 'rps-next' });
+        this.init();
+      }
+    };
+
+    /* 9. TTT (без изменений) */
+    const TTTGame = {
+      board: Array(9).fill(null), xQueue: [], oQueue: [], turn: 'X', variant: 'classic', gameOver: false,
+      init() { this.resetBoard(false); },
+      setVariant(variant, broadcast = true) {
+        SoundEngine.playTap();
+        this.variant = variant;
+        document.getElementById('ttt-sub-classic').className = variant === 'classic' ? 'px-3 py-1.5 rounded-lg bg-white/15 text-white transition' : 'px-3 py-1.5 rounded-lg text-white/55 transition';
+        document.getElementById('ttt-sub-infinity').className = variant === 'infinity' ? 'px-3 py-1.5 rounded-lg bg-white/15 text-white transition' : 'px-3 py-1.5 rounded-lg text-white/55 transition';
+        if (broadcast && State.playMode === 'online') Network.send({ type: 'ttt-variant', variant });
+        this.resetBoard(false);
+      },
+      resetBoard(broadcast = true) {
+        this.board = Array(9).fill(null); this.xQueue = []; this.oQueue = []; this.turn = 'X'; this.gameOver = false;
+        if (broadcast && State.playMode === 'online') Network.send({ type: 'ttt-reset' });
+        this.render(); this.updateTurnBanner();
+      },
+      mySymbol() { return State.playMode === 'online' ? (Network.isHost ? 'X' : 'O') : 'X'; },
+      updateTurnBanner() {
+        const banner = document.getElementById('ttt-turn-banner');
+        if (this.gameOver) return;
+        if (State.playMode === 'local') {
+          banner.textContent = this.turn === 'X' ? 'Ход: Игрок 1 (X)' : 'Ход: Игрок 2 (O)';
+          App.setPlayerStatus(this.turn === 'X' ? 'Ходит' : 'Ожидание', this.turn === 'O' ? 'Ходит' : 'Ожидание');
+        } else {
+          const mine = this.mySymbol();
+          const isMyTurn = this.turn === mine;
+          banner.textContent = isMyTurn ? `Твой ход (${mine})` : `Ход соперника (${this.turn})`;
+          App.setPlayerStatus(isMyTurn ? 'Ходит' : 'Ожидание', !isMyTurn ? 'Ходит' : 'Ожидание');
+        }
+      },
+      handleCellClick(idx) {
+        if (this.gameOver || this.board[idx] !== null) return;
+        if (State.playMode === 'bot' && this.turn !== 'X') return;
+        if (State.playMode === 'online' && this.turn !== this.mySymbol()) return;
+        this.applyMove(idx);
+        if (State.playMode === 'online') Network.send({ type: 'ttt-move', index: idx });
+        else if (State.playMode === 'bot' && !this.gameOver && this.turn === 'O') setTimeout(() => this.botMove(), 400);
+      },
+      receiveRemoteMove(idx) { if (this.gameOver || this.board[idx] !== null) return; this.applyMove(idx); },
+      applyMove(idx) {
+        SoundEngine.playTap();
+        const symbol = this.turn;
+        const queue = symbol === 'X' ? this.xQueue : this.oQueue;
+        if (this.variant === 'infinity' && queue.length >= 3) this.board[queue.shift()] = null;
+        this.board[idx] = symbol; queue.push(idx);
+        const winLine = this.checkWin(symbol);
+        if (winLine) {
+          this.gameOver = true; this.render(winLine);
+          const banner = document.getElementById('ttt-turn-banner');
+          const p1Won = (State.playMode === 'local' && symbol === 'X') || (State.playMode !== 'local' && symbol === this.mySymbol());
+          if (p1Won) {
+            State.p1.score++; State.totalWins++;
+            banner.textContent = `Победа: ${State.p1.name}`;
+            SoundEngine.playWin(); Particles.burst();
+          } else {
+            State.p2.score++;
+            banner.textContent = `Победа: ${State.p2.name}`;
+            SoundEngine.playLose();
+          }
+          App.updateScoreboard(); return;
+        }
+        if (!this.board.includes(null)) {
+          this.gameOver = true; this.render();
+          document.getElementById('ttt-turn-banner').textContent = 'Ничья';
+          SoundEngine.playDraw(); return;
+        }
+        this.turn = this.turn === 'X' ? 'O' : 'X';
+        this.render(); this.updateTurnBanner();
+      },
+      botMove() {
+        if (this.gameOver) return;
+        const empty = this.board.map((v, i) => v === null ? i : null).filter(v => v !== null);
+        if (empty.length === 0) return;
+        let chosen = null;
+        for (const idx of empty) {
+          this.board[idx] = 'O'; if (this.checkWin('O')) chosen = idx;
+          this.board[idx] = null; if (chosen !== null) break;
+        }
+        if (chosen === null) {
+          for (const idx of empty) {
+            this.board[idx] = 'X'; if (this.checkWin('X')) chosen = idx;
+            this.board[idx] = null; if (chosen !== null) break;
+          }
+        }
+        if (chosen === null && empty.includes(4)) chosen = 4;
+        if (chosen === null) chosen = empty[Math.floor(Math.random() * empty.length)];
+        this.applyMove(chosen);
+      },
+      checkWin(sym) {
+        const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+        return lines.find(line => line.every(i => this.board[i] === sym)) || null;
+      },
+      render(winLine = null) {
+        const grid = document.getElementById('ttt-grid');
+        grid.innerHTML = '';
+        const nextVanishX = (this.variant === 'infinity' && this.xQueue.length === 3 && this.turn === 'X' && !this.gameOver) ? this.xQueue[0] : -1;
+        const nextVanishO = (this.variant === 'infinity' && this.oQueue.length === 3 && this.turn === 'O' && !this.gameOver) ? this.oQueue[0] : -1;
+        for (let i = 0; i < 9; i++) {
+          const val = this.board[i];
+          const isWinCell = winLine && winLine.includes(i);
+          const isOldest = i === nextVanishX || i === nextVanishO;
+          const cell = document.createElement('button');
+          cell.className = `rounded-2xl flex items-center justify-center transition-all duration-200 active:scale-90 border ${isWinCell ? 'bg-emerald-500/25 border-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.4)]' : 'bg-white/[0.06] hover:bg-white/[0.11] border-white/10'}`;
+          cell.onclick = () => this.handleCellClick(i);
+          if (val === 'X') cell.innerHTML = `<svg class="w-12 h-12 sm:w-14 sm:h-14 ${isOldest ? 'ttt-oldest' : ''}" viewBox="0 0 100 100"><line x1="22" y1="22" x2="78" y2="78" stroke="#22d3ee" stroke-width="11" stroke-linecap="round" class="ttt-stroke"/><line x1="78" y1="22" x2="22" y2="78" stroke="#22d3ee" stroke-width="11" stroke-linecap="round" class="ttt-stroke"/></svg>`;
+          else if (val === 'O') cell.innerHTML = `<svg class="w-12 h-12 sm:w-14 sm:h-14 ${isOldest ? 'ttt-oldest' : ''}" viewBox="0 0 100 100"><circle cx="50" cy="50" r="30" fill="none" stroke="#f472b6" stroke-width="11" stroke-linecap="round" class="ttt-stroke"/></svg>`;
+          grid.appendChild(cell);
+        }
+      }
+    };
+
+    /* 10. Duel (без изменений) */
+    const DuelGame = {
+      phase: 'idle', flashTimestamp: 0, timerId: null, botTimerId: null,
+      init() {
+        this.clearTimers(); this.phase = 'idle';
+        const pad = document.getElementById('duel-pad');
+        pad.classList.remove('duel-flash');
+        document.getElementById('duel-icon').innerHTML = VectorIcons.duelWait;
+        document.getElementById('duel-main-text').textContent = 'Неоновая Дуэль';
+        document.getElementById('duel-sub-text').textContent = 'Нажми после вспышки';
+        document.getElementById('duel-start-btn').classList.remove('hidden');
+        const localSplit = document.getElementById('duel-local-split');
+        if (State.playMode === 'local') localSplit.classList.remove('hidden');
+        else localSplit.classList.add('hidden');
+        App.setPlayerStatus('Готов', 'Готов');
+      },
+      clearTimers() {
+        if (this.timerId) clearTimeout(this.timerId);
+        if (this.botTimerId) clearTimeout(this.botTimerId);
+      },
+      startRound(broadcast = true) {
+        SoundEngine.playTap();
+        const delay = 1600 + Math.floor(Math.random() * 2800);
+        if (broadcast && State.playMode === 'online') Network.send({ type: 'duel-start', delay });
+        this.scheduleFlash(delay);
+      },
+      scheduleFlash(delay) {
+        this.clearTimers(); this.phase = 'waiting';
+        const pad = document.getElementById('duel-pad');
+        pad.classList.remove('duel-flash');
+        document.getElementById('duel-start-btn').classList.add('hidden');
+        document.getElementById('duel-icon').innerHTML = VectorIcons.duelWait;
+        document.getElementById('duel-main-text').textContent = 'Жди...';
+        document.getElementById('duel-sub-text').textContent = '';
+        App.setPlayerStatus('Ожидание', 'Ожидание');
+        this.timerId = setTimeout(() => {
+          this.phase = 'ready';
+          this.flashTimestamp = performance.now();
+          pad.classList.add('duel-flash');
+          document.getElementById('duel-icon').innerHTML = VectorIcons.duelFlash;
+          document.getElementById('duel-main-text').textContent = 'ЖМИ!';
+          document.getElementById('duel-sub-text').textContent = '';
+          SoundEngine.playFlash();
+          if (State.playMode === 'bot') {
+            const botDelay = 240 + Math.floor(Math.random() * 170);
+            this.botTimerId = setTimeout(() => {
+              if (this.phase === 'ready') this.finishDuel('p2', `${botDelay} мс`);
+            }, botDelay);
+          }
+        }, delay);
+      },
+      handleTap(player) {
+        if (this.phase === 'idle' || this.phase === 'done') return;
+        if (this.phase === 'waiting') {
+          this.clearTimers(); this.phase = 'done';
+          const winner = player === 'p1' ? 'p2' : 'p1';
+          if (State.playMode === 'online') Network.send({ type: 'duel-tap', result: 'false-start', time: 0 });
+          this.finishDuel(winner, 'Фальстарт'); return;
+        }
+        if (this.phase === 'ready') {
+          const reaction = Math.round(performance.now() - this.flashTimestamp);
+          this.clearTimers(); this.phase = 'done';
+          if (State.playMode === 'online') Network.send({ type: 'duel-tap', result: 'hit', time: reaction });
+          this.finishDuel(player, `${reaction} мс`);
+        }
+      },
+      receiveRemoteTap(result, time) {
+        if (this.phase === 'done') return;
+        this.clearTimers(); this.phase = 'done';
+        if (result === 'false-start') this.finishDuel('p1', 'Фальстарт соперника');
+        else this.finishDuel('p2', `${time} мс`);
+      },
+      finishDuel(winner, detailText) {
+        const pad = document.getElementById('duel-pad');
+        pad.classList.remove('duel-flash');
+        document.getElementById('duel-start-btn').classList.remove('hidden');
+        if (winner === 'p1') {
+          State.p1.score++; State.totalWins++;
+          document.getElementById('duel-icon').innerHTML = VectorIcons.duelWin;
+          document.getElementById('duel-main-text').textContent = `Победа: ${State.p1.name}`;
+          document.getElementById('duel-sub-text').textContent = detailText;
+          SoundEngine.playWin(); Particles.burst();
+          App.setPlayerStatus('Победа', 'Поражение');
+        } else {
+          State.p2.score++;
+          document.getElementById('duel-icon').innerHTML = VectorIcons.duelLose;
+          document.getElementById('duel-main-text').textContent = `Победа: ${State.p2.name}`;
+          document.getElementById('duel-sub-text').textContent = detailText;
+          SoundEngine.playLose();
+          App.setPlayerStatus('Поражение', 'Победа');
+        }
+        App.updateScoreboard();
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => App.init());
+  </script>
+</body>
+</html>
